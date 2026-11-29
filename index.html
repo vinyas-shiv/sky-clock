@@ -1,0 +1,1502 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sky Clock — Featherweight Live Event &amp; Shard Progress</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #080d1a;
+      --card: #0f172a;
+      --card2: #131d33;
+      --sub: #0b1120;
+      --ctrl: #162036;
+      --ctrl-h: #1e293b;
+      --track: #1e293b;
+      --bd: #1e293b;
+      --bd2: #334155;
+      --fg: #f8fafc;
+      --fg2: #cbd5e1;
+      --muted: #94a3b8;
+      --dim: #64748b;
+      --sky: #38bdf8;
+      --sky-bg: rgba(56,189,248,.13);
+      --em: #34d399;
+      --em-bg: rgba(52,211,153,.13);
+      --am: #fbbf24;
+      --am-bg: rgba(251,191,36,.13);
+      --ind: #818cf8;
+      --rose: #fb7185;
+      --rose-bg: rgba(251,113,133,.14);
+    }
+    html.light {
+      color-scheme: light;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --card2: #f8fafc;
+      --sub: #f1f5f9;
+      --ctrl: #ffffff;
+      --ctrl-h: #e2e8f0;
+      --track: #e2e8f0;
+      --bd: #cbd5e1;
+      --bd2: #94a3b8;
+      --fg: #0f172a;
+      --fg2: #334155;
+      --muted: #475569;
+      --dim: #64748b;
+      --sky: #0284c7;
+      --sky-bg: rgba(2,132,199,.1);
+      --em: #059669;
+      --em-bg: rgba(5,150,105,.1);
+      --am: #d97706;
+      --am-bg: rgba(217,119,6,.11);
+      --ind: #4f46e5;
+      --rose: #e11d48;
+      --rose-bg: rgba(225,29,72,.1);
+    }
+    *,*::before,*::after { box-sizing: border-box; }
+    html,body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font: 14px/1.45 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .mono,.tnum {
+      font-family: ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    button,input { font: inherit; color: inherit; }
+    button { cursor: pointer; border: 0; background: none; touch-action: manipulation; }
+    a { color: var(--sky); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .hidden { display: none !important; }
+
+    .wrap { max-width: 70rem; margin: 0 auto; padding: 1rem .85rem 2.2rem; display: flex; flex-direction: column; gap: .95rem; }
+    @media(min-width:640px){ .wrap { padding: 1.35rem 1.25rem 2.5rem; gap: 1.1rem; } }
+
+    .hdr { display: flex; flex-direction: column; gap: .7rem; padding-bottom: .75rem; border-bottom: 1px solid var(--bd); }
+    @media(min-width:1024px){ .hdr { flex-direction: row; align-items: center; justify-content: space-between; } }
+    .brand { display: flex; align-items: center; gap: .7rem; }
+    .logo { width: 2.35rem; height: 2.35rem; border-radius: .68rem; background: var(--card2); border: 1px solid rgba(251,191,36,.4); display: flex; align-items: center; justify-content: center; color: var(--am); flex-shrink: 0; }
+    .h1 { margin: 0; font-size: 1.22rem; font-weight: 800; letter-spacing: -.02em; }
+    .sub { margin: .08rem 0 0; font-size: .75rem; color: var(--muted); }
+
+    .tbar { display: flex; flex-wrap: wrap; align-items: center; gap: .38rem; }
+    .seg { display: inline-flex; padding: 2px; border-radius: .58rem; background: var(--sub); border: 1px solid var(--bd); }
+    .sbtn { padding: .3rem .58rem; border-radius: .44rem; font-size: .72rem; font-weight: 600; color: var(--muted); }
+    .sbtn.on-loc { background: var(--sky); color: #fff; }
+    .sbtn.on-sky { background: var(--am); color: #111827; }
+
+    .btn { display: inline-flex; align-items: center; gap: .35rem; padding: .34rem .62rem; border-radius: .58rem; font-size: .72rem; font-weight: 600; background: var(--ctrl); border: 1px solid var(--bd); color: var(--fg2); }
+    .btn:hover { background: var(--ctrl-h); border-color: var(--bd2); }
+    .btn-am { background: var(--am-bg); border-color: rgba(251,191,36,.38); color: var(--am); }
+    .btn-sky { color: var(--sky); }
+
+    .pill { display: inline-flex; align-items: center; gap: .28rem; padding: .12rem .46rem; border-radius: 99px; font-size: .65rem; font-weight: 700; border: 1px solid transparent; white-space: nowrap; }
+    .p-live { background: var(--em-bg); color: var(--em); border-color: rgba(52,211,153,.32); }
+    .p-prep { background: var(--am-bg); color: var(--am); border-color: rgba(251,191,36,.36); }
+    .p-rose { background: var(--rose-bg); color: var(--rose); border-color: rgba(251,113,133,.36); }
+    .p-sky { background: var(--sky-bg); color: var(--sky); border-color: rgba(56,189,248,.3); }
+    .p-ind { background: rgba(129,140,248,.13); color: var(--ind); border-color: rgba(129,140,248,.3); }
+    .p-mut { background: var(--sub); color: var(--muted); border-color: var(--bd); }
+    .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+    .card { background: var(--card); border: 1px solid var(--bd); border-radius: .78rem; }
+    .row-b { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+
+    /* Zero-reflow GPU scaleX progress bar; smooth 1s linear compositor glide */
+    .trk { width: 100%; height: 6px; border-radius: 99px; background: var(--track); overflow: hidden; }
+    .trk-lg { height: 8px; }
+    .fill { width: 100%; height: 100%; border-radius: 99px; transform-origin: left center; transform: scaleX(0); transition: transform 1s linear; will-change: transform; }
+    body.instant .fill { transition: none !important; }
+    .f-live { background: var(--em); }
+    .f-prep { background: var(--am); }
+    .f-rose { background: var(--rose); }
+    .f-sky { background: var(--sky); }
+    .f-avi { background: linear-gradient(90deg,var(--ind),var(--am)); }
+    .f-wait { background: var(--dim); }
+
+    .cgrid { display: grid; grid-template-columns: 1fr; gap: .68rem; }
+    @media(min-width:768px){ .cgrid { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+    .ccard { padding: .82rem .95rem; display: flex; flex-direction: column; justify-content: space-between; gap: .42rem; }
+    .ckick { font-size: .67rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+    .ctime { font-size: 1.6rem; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; }
+    .cfoot { padding-top: .42rem; border-top: 1px solid var(--bd); display: flex; flex-direction: column; gap: .26rem; font-size: .68rem; color: var(--muted); }
+
+    .spot-box { padding: .88rem .98rem; border-color: rgba(52,211,153,.32); display: flex; flex-direction: column; gap: .7rem; }
+    .sgrid { display: grid; grid-template-columns: 1fr; gap: .62rem; }
+    @media(min-width:768px){ .sgrid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+    @media(min-width:1024px){ .sgrid { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+    .scard { padding: .78rem .88rem; border-radius: .65rem; background: var(--card2); border: 1px solid rgba(52,211,153,.32); display: flex; flex-direction: column; justify-content: space-between; gap: .6rem; }
+    .scard.prep { border-color: rgba(251,191,36,.38); }
+    .scard.shard-red { border-color: rgba(251,113,133,.42); }
+
+    /* Native Inline Shard Eruptions Panel */
+    .shard-panel { padding: .9rem 1rem; border-color: rgba(251,113,133,.32); display: flex; flex-direction: column; gap: .75rem; }
+    .sh-slots { display: grid; grid-template-columns: 1fr; gap: .5rem; }
+    @media(min-width:640px){ .sh-slots { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+    .sh-slot { padding: .58rem .72rem; border-radius: .58rem; background: var(--sub); border: 1px solid var(--bd); display: flex; flex-direction: column; gap: .25rem; }
+    .sh-slot.on { background: var(--rose-bg); border-color: rgba(251,113,133,.42); }
+    .sh-slot.on-blk { background: var(--sky-bg); border-color: rgba(56,189,248,.38); }
+    .sh-week { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .42rem; }
+    @media(min-width:640px){ .sh-week { grid-template-columns: repeat(4,minmax(0,1fr)); } }
+    @media(min-width:1024px){ .sh-week { grid-template-columns: repeat(7,minmax(0,1fr)); } }
+    .sh-day { padding: .48rem .55rem; border-radius: .52rem; background: var(--sub); border: 1px solid var(--bd); font-size: .68rem; display: flex; flex-direction: column; gap: .18rem; }
+    .sh-day.today { border-color: var(--sky); background: var(--card2); }
+
+    .hcard { padding: .82rem .98rem; display: flex; flex-direction: column; gap: .48rem; }
+    .hrow { display: grid; grid-template-columns: 5.8rem 1fr; align-items: center; gap: .5rem; font-size: .71rem; }
+    @media(min-width:640px){ .hrow { grid-template-columns: 7.5rem 1fr; } }
+    .htrk { position: relative; height: 1.05rem; border-radius: .3rem; background: var(--sub); border: 1px solid var(--bd); overflow: hidden; }
+    .hseg { position: absolute; top: 2px; bottom: 2px; border-radius: 2px; }
+    .hs-l { background: var(--em); }
+    .hs-r { background: var(--rose); }
+    .hs-p { background: var(--am); }
+    .hs-u { background: rgba(56,189,248,.58); }
+    .hnow { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--rose); z-index: 2; }
+
+    .fbar { display: flex; flex-direction: column; gap: .55rem; }
+    @media(min-width:768px){ .fbar { flex-direction: row; align-items: center; justify-content: space-between; } }
+    .tab { padding: .34rem .7rem; border-radius: .58rem; font-size: .72rem; font-weight: 600; background: var(--ctrl); border: 1px solid var(--bd); color: var(--muted); }
+    .tab.on { background: var(--sky-bg); border-color: rgba(56,189,248,.42); color: var(--sky); }
+    .srch { position: relative; flex: 1 1 12rem; }
+    .sinp { width: 100%; padding: .34rem 1.6rem .34rem .68rem; border-radius: .58rem; font-size: .73rem; background: var(--ctrl); border: 1px solid var(--bd); outline: none; }
+    .sinp:focus { border-color: var(--sky); }
+
+    .cat-btn { width: 100%; padding: .68rem .92rem; background: var(--card2); display: flex; align-items: center; justify-content: space-between; gap: .6rem; text-align: left; border-radius: .78rem .78rem 0 0; }
+    .cat-btn.closed { border-radius: .78rem; }
+    .cat-btn:hover { background: var(--ctrl-h); }
+    .chead { display: none; padding: .38rem .92rem; background: var(--sub); border-top: 1px solid var(--bd); border-bottom: 1px solid var(--bd); font-size: .65rem; font-weight: 700; text-transform: uppercase; color: var(--muted); }
+    @media(min-width:1024px){ .chead { display: grid; grid-template-columns: 4fr 4fr 2fr 2fr; gap: .8rem; } }
+    .erow { padding: .68rem .92rem; border-top: 1px solid var(--bd); display: grid; grid-template-columns: 1fr; gap: .52rem; align-items: center; }
+    .chead + div .erow:first-child { border-top: 0; }
+    @media(min-width:1024px){ .erow { grid-template-columns: 4fr 4fr 2fr 2fr; gap: .8rem; } }
+    .erow:hover { background: var(--sub); }
+    .erow.rlive { background: rgba(16,185,129,.06); box-shadow: inset 3px 0 0 var(--em); }
+    .erow.rprep { background: rgba(245,158,11,.06); box-shadow: inset 3px 0 0 var(--am); }
+    .erow.rrose { background: rgba(251,113,133,.06); box-shadow: inset 3px 0 0 var(--rose); }
+    .pin { font-size: .9rem; line-height: 1; padding: .1rem .2rem; color: var(--dim); }
+    .pin.on { color: var(--am); }
+
+    .sim-ban { padding: .62rem .88rem; border-radius: .68rem; background: var(--am-bg); border: 1px solid rgba(251,191,36,.4); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; font-size: .75rem; }
+    .sim-box { padding: .82rem .98rem; border-color: rgba(56,189,248,.35); display: flex; flex-direction: column; gap: .6rem; }
+    .pchip { padding: .3rem .55rem; border-radius: .48rem; font-size: .7rem; font-weight: 600; background: var(--sub); border: 1px solid var(--bd); color: var(--fg2); }
+    .pchip:hover { border-color: var(--sky); }
+
+    .ftr { padding-top: .8rem; border-top: 1px solid var(--bd); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; font-size: .71rem; color: var(--muted); }
+
+    .modal-bg { position: fixed; inset: 0; z-index: 40; background: rgba(2,6,23,.8); display: flex; align-items: center; justify-content: center; padding: 1rem; }
+    .modal { width: 100%; max-width: 34rem; max-height: 90vh; overflow-y: auto; padding: 1.05rem 1.15rem; background: var(--card); border: 1px solid var(--bd2); border-radius: .82rem; display: flex; flex-direction: column; gap: .78rem; }
+    .cbox { padding: .68rem; border-radius: .58rem; background: var(--sub); border: 1px solid var(--bd); }
+    .toast { position: fixed; bottom: .9rem; right: .9rem; z-index: 50; pointer-events: none; opacity: 0; transition: opacity .16s ease; }
+    .toast.on { opacity: 1; }
+    .tpill { padding: .46rem .82rem; border-radius: .58rem; background: var(--card2); border: 1px solid var(--sky); font-size: .73rem; font-weight: 600; }
+
+    @media(prefers-reduced-motion:reduce){ .fill { transition: none !important; } }
+  </style>
+</head>
+<body class="instant">
+  <div id="sky-backdrop" class="hidden" aria-hidden="true"></div>
+
+  <div class="wrap">
+    <header class="hdr">
+      <div class="brand">
+        <div class="logo" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 2C12 2 8.5 6.2 8.5 9.2a3.5 3.5 0 0 0 7 0C15.5 6.2 12 2 12 2Z"/><path d="M9 13h6v8H9z"/><path d="M6 21h12"/>
+          </svg>
+        </div>
+        <div>
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:.42rem">
+            <h1 class="h1">Sky Clock</h1>
+            <span class="pill p-live"><span class="dot"></span>Featherweight + Shards</span>
+          </div>
+          <p class="sub">Live ongoing event progress &amp; Shard Eruptions for <strong>Sky: Children of the Light</strong></p>
+        </div>
+      </div>
+
+      <div class="tbar">
+        <div class="seg" role="group" aria-label="Schedule Timezone">
+          <button type="button" id="btn-zone-local" class="sbtn on-loc">Local Time</button>
+          <button type="button" id="btn-zone-sky" class="sbtn">Sky Time (PT)</button>
+        </div>
+        <button type="button" id="btn-format-toggle" class="btn tnum">24h</button>
+        <button type="button" id="btn-sound-toggle" class="btn"><span id="sound-label">Chime Off</span></button>
+        <button type="button" id="btn-sim-panel" class="btn btn-sky">Preview Time</button>
+        <button type="button" id="btn-theme-toggle" class="btn" aria-label="Toggle color theme" title="Switch dark or light theme">◐</button>
+        <button type="button" id="btn-deploy-modal" class="btn btn-am">GitHub Pages Guide</button>
+      </div>
+    </header>
+
+    <div id="sim-active-banner" class="sim-ban hidden">
+      <span><strong>Preview Active:</strong> Viewing simulated time (<span id="sim-banner-desc" class="mono"></span>).</span>
+      <button type="button" id="btn-banner-reset" class="btn btn-am">Return to Live Clock</button>
+    </div>
+
+    <section id="sim-drawer" class="card sim-box hidden">
+      <div class="row-b" style="flex-wrap:wrap">
+        <div>
+          <strong style="font-size:.82rem;color:var(--sky)">Time Simulator — Inspect Ongoing Progress &amp; Shards</strong>
+          <div style="font-size:.7rem;color:var(--muted)">Jump into active windows or scrub minutes with zero lag.</div>
+        </div>
+        <button type="button" id="btn-sim-reset" class="btn" style="color:var(--em)">Sync to Live Now</button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:.35rem">
+        <button type="button" data-sim-preset="geyser_prep" class="sim-preset-btn pchip">Geyser Prep (06:03 PT)</button>
+        <button type="button" data-sim-preset="geyser_live" class="sim-preset-btn pchip">Geyser Erupting (06:09 PT)</button>
+        <button type="button" data-sim-preset="grandma_live" class="sim-preset-btn pchip">Grandma + AURORA (06:39 PT)</button>
+        <button type="button" data-sim-preset="turtle_sunset" class="sim-preset-btn pchip">Nest Sunset → Turtle (06:46 PT)</button>
+        <button type="button" data-sim-preset="turtle_live" class="sim-preset-btn pchip">Sanctuary Turtle (06:54 PT)</button>
+        <button type="button" data-sim-preset="shard_red_live" class="sim-preset-btn pchip">Red Shard Landed (10:15 PT)</button>
+        <button type="button" data-sim-preset="weekend_skater" class="sim-preset-btn pchip">Dreams Skater + Ball Game (Fri 07:06 PT)</button>
+        <button type="button" data-sim-preset="monthly_fireworks" class="sim-preset-btn pchip">1st-of-Month Fireworks + TS (Dec 4 / Jan 1)</button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:.6rem">
+        <label for="sim-offset-slider" class="tnum" style="font-size:.72rem;color:var(--fg2)">
+          Offset: <strong id="sim-offset-readout" class="mono" style="color:var(--sky)">+0 min</strong>
+        </label>
+        <input id="sim-offset-slider" type="range" min="-240" max="240" step="1" value="0" style="flex:1 1 12rem;accent-color:var(--sky)" />
+      </div>
+    </section>
+
+    <section class="cgrid">
+      <div class="card ccard">
+        <div class="row-b">
+          <span class="ckick" style="color:var(--am)">Sky Mean Time</span>
+          <span id="sky-tz-badge" class="pill p-prep mono">PST</span>
+        </div>
+        <div>
+          <div id="clock-sky-time" class="ctime mono">--:--:--</div>
+          <div id="clock-sky-date" style="font-size:.71rem;color:var(--muted)">America/Los_Angeles</div>
+        </div>
+        <div class="cfoot">
+          <div class="row-b tnum"><span>Sky Day Progress</span><span id="sky-day-pct" class="mono">0.0%</span></div>
+          <div class="trk"><div id="sky-day-bar" class="fill f-prep"></div></div>
+        </div>
+      </div>
+
+      <div class="card ccard">
+        <div class="row-b">
+          <span class="ckick" style="color:var(--sky)">Your Local Time</span>
+          <span id="local-tz-badge" class="pill p-sky mono" style="max-width:10.5rem;overflow:hidden;text-overflow:ellipsis">Local</span>
+        </div>
+        <div>
+          <div id="clock-local-time" class="ctime mono">--:--:--</div>
+          <div id="clock-local-date" style="font-size:.71rem;color:var(--muted)">Local Time</div>
+        </div>
+        <div class="cfoot">
+          <div class="row-b tnum">
+            <span>Next Daily Reset (<span id="next-reset-local-label">--:--</span>)</span>
+            <strong id="next-reset-countdown" class="mono" style="color:var(--sky)">--h --m</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="card ccard">
+        <div class="row-b">
+          <span class="ckick" style="color:var(--ind)">Aviary Village Sky</span>
+          <a href="https://sky-children-of-the-light.fandom.com/wiki/Aviary_Village" target="_blank" rel="noopener noreferrer" style="font-size:.67rem">60m Cycle ↗</a>
+        </div>
+        <div>
+          <div class="row-b">
+            <strong id="aviary-phase-name" style="font-size:1.05rem">Daytime</strong>
+            <span id="aviary-phase-remaining" class="mono" style="font-size:.72rem;color:var(--ind)">--m --s left</span>
+          </div>
+          <div id="aviary-phase-window" class="tnum" style="font-size:.71rem;color:var(--muted)">--:-- – --:--</div>
+        </div>
+        <div class="cfoot">
+          <div class="row-b tnum"><span id="aviary-next-label">Next</span><span id="aviary-phase-pct" class="mono">0%</span></div>
+          <div class="trk"><div id="aviary-phase-bar" class="fill f-avi"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Ongoing & Prep Events Right Now (Includes Live Shards!) -->
+    <section class="card spot-box">
+      <div class="row-b" style="flex-wrap:wrap">
+        <div style="display:flex;align-items:center;gap:.48rem">
+          <span class="dot" style="color:var(--em)"></span>
+          <h2 style="margin:0;font-size:.96rem;font-weight:800">Ongoing &amp; Prep Events Right Now</h2>
+          <span id="ongoing-count-badge" class="pill p-live mono">0 active</span>
+        </div>
+        <span style="font-size:.71rem;color:var(--muted)">Elapsed time, % complete, and remaining countdown</span>
+      </div>
+      <div id="ongoing-cards-grid" class="sgrid"></div>
+    </section>
+
+    <!-- Built-In Native Shard Eruptions Tracker (Today + Live Progress + 7-Day Forecast) -->
+    <section id="shard-tracker-section" class="card shard-panel">
+      <div class="row-b" style="flex-wrap:wrap">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:.48rem">
+          <span id="sh-type-pill" class="pill p-rose">Red Shard</span>
+          <h2 id="sh-headline" style="margin:0;font-size:.95rem;font-weight:800">Shard Eruptions Today</h2>
+          <span id="sh-reward-pill" class="pill p-mut mono">--</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:.55rem">
+          <button type="button" id="btn-toggle-shard-week" class="btn" style="padding:.24rem .52rem;font-size:.69rem">7-Day Forecast ▼</button>
+          <a href="https://sky-children-of-the-light.fandom.com/wiki/Shard_Eruptions" target="_blank" rel="noopener noreferrer" style="font-size:.69rem">Shard Wiki ↗</a>
+        </div>
+      </div>
+
+      <!-- Live Shard Progress Bar & Current/Next Status -->
+      <div id="sh-live-wrap" style="display:flex;flex-direction:column;gap:.32rem">
+        <div class="row-b tnum" style="font-size:.74rem">
+          <span id="sh-status-left" class="mono" style="color:var(--fg2)">Checking schedule...</span>
+          <strong id="sh-status-right" class="mono" style="color:var(--rose)">--</strong>
+        </div>
+        <div class="trk trk-lg"><div id="sh-progress-bar" class="fill f-rose"></div></div>
+      </div>
+
+      <!-- Today's 3 Eruption Windows -->
+      <div id="sh-slots-grid" class="sh-slots"></div>
+
+      <!-- Collapsible 7-Day Forecast Strip -->
+      <div id="sh-week-wrap" class="hidden" style="padding-top:.45rem;border-top:1px solid var(--bd)">
+        <div style="font-size:.68rem;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:.4rem">Upcoming 7-Day Sky Shard Rotation</div>
+        <div id="sh-week-grid" class="sh-week"></div>
+      </div>
+    </section>
+
+    <!-- 2-Hour Horizon Timeline (Includes Shards!) -->
+    <section class="card hcard">
+      <div class="row-b" style="flex-wrap:wrap">
+        <strong style="font-size:.82rem">2-Hour Wax, Show &amp; Shard Horizon</strong>
+        <div style="display:flex;flex-wrap:wrap;gap:.65rem;font-size:.67rem;color:var(--muted)">
+          <span><b style="color:var(--em)">■</b> Active</span>
+          <span><b style="color:var(--rose)">■</b> Red Shard</span>
+          <span><b style="color:var(--am)">■</b> Prep</span>
+          <span><b style="color:var(--sky)">■</b> Upcoming</span>
+        </div>
+      </div>
+      <div id="horizon-timeline" style="display:flex;flex-direction:column;gap:.34rem"></div>
+    </section>
+
+    <!-- Filter & Search -->
+    <section class="fbar">
+      <div style="display:flex;flex-wrap:wrap;gap:.35rem" role="tablist" aria-label="Event Filter">
+        <button type="button" data-filter="all" class="filter-tab-btn tab on">All Events</button>
+        <button type="button" data-filter="active" class="filter-tab-btn tab">Ongoing / Prep Only</button>
+        <button type="button" data-filter="pinned" class="filter-tab-btn tab">Pinned (<span id="pinned-count-label">0</span>)</button>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:.48rem">
+        <label class="btn" style="cursor:pointer;user-select:none">
+          <input type="checkbox" id="chk-cycle-bars" style="accent-color:var(--sky)" checked />
+          <span>Show Wait Progress on Upcoming</span>
+        </label>
+        <div class="srch">
+          <input type="text" id="input-search" class="sinp" placeholder="Search event or realm..." aria-label="Search events" />
+          <button type="button" id="btn-clear-search" class="hidden" style="position:absolute;right:.35rem;top:50%;transform:translateY(-50%);font-size:.74rem;color:var(--muted)" aria-label="Clear search">✕</button>
+        </div>
+      </div>
+    </section>
+
+    <main id="categories-container" style="display:flex;flex-direction:column;gap:.78rem"></main>
+
+    <footer class="ftr">
+      <div>
+        Inspired by <a href="https://sky-clock.netlify.app/" target="_blank" rel="noopener noreferrer">Sky Clock</a> (<a href="https://github.com/Silverfeelin/sky-clock" target="_blank" rel="noopener noreferrer">Silverfeelin &amp; Chris Stead</a>) &amp; <a href="https://sky-shards.pages.dev/en" target="_blank" rel="noopener noreferrer">Sky Shards</a>. Verified via <a href="https://sky-children-of-the-light.fandom.com/wiki/Additional_Light_Sources" target="_blank" rel="noopener noreferrer">Sky Wiki</a> &amp; <a href="https://thatgamecompany.helpshift.com/hc/de/17-sky-children-of-the-light/faq/661-when-do-daily-quests-and-candles-reset-1615485312/?mobile-app=true&theme=wiki" target="_blank" rel="noopener noreferrer">TGC FAQ</a>.
+      </div>
+      <button type="button" id="btn-test-chime" class="btn">Test Bell Chime ♪</button>
+    </footer>
+  </div>
+
+  <div id="deploy-modal" class="modal-bg hidden" role="dialog" aria-modal="true" aria-labelledby="deploy-modal-title">
+    <div class="modal">
+      <div class="row-b">
+        <h2 id="deploy-modal-title" style="margin:0;font-size:.96rem;font-weight:800">Host on GitHub Pages (Zero Dependencies)</h2>
+        <button type="button" id="btn-close-modal" class="btn" aria-label="Close modal">✕</button>
+      </div>
+      <div class="cbox">
+        <div class="row-b">
+          <strong style="font-size:.74rem;color:var(--am)">1. Push static files to GitHub</strong>
+          <button type="button" id="btn-copy-git" class="btn btn-sky">Copy Commands</button>
+        </div>
+        <pre id="git-commands-code" class="mono" style="margin:.42rem 0 0;font-size:.69rem;overflow-x:auto;line-height:1.5">mkdir sky-clock &amp;&amp; cd sky-clock
+git init -b main
+git add index.html .nojekyll README.md .github
+git commit -m "Deploy featherweight Sky Clock with ongoing progress &amp; Shards"
+git remote add origin https://github.com/vinyas-shiv/sky-clock.git
+git push -u origin main</pre>
+      </div>
+      <div class="cbox" style="font-size:.72rem;color:var(--fg2)">
+        <strong style="color:var(--sky)">2. Enable Pages</strong>: Repository <strong>Settings → Pages</strong> → select <code>main</code> branch (<code>/ root</code>) or <strong>GitHub Actions</strong>.
+      </div>
+      <div style="display:flex;justify-content:flex-end">
+        <button type="button" id="btn-modal-done" class="btn btn-am">Got It</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-box" class="toast"><div id="toast-text" class="tpill">Saved</div></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var SKY_TZ = 'America/Los_Angeles';
+      var LOCAL_TZ = 'UTC';
+      try { LOCAL_TZ = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (e) {}
+
+      var CATEGORIES = [
+        { id: 'wax', title: 'Wax & Social Light', sub: 'Recurring candle farming events & Shard Eruptions' },
+        { id: 'quests', title: 'Quests & World Cycles', sub: 'Group Passage rituals & Aviary sunset' },
+        { id: 'concerts', title: 'Concerts & Shows', sub: 'Scheduled Festival Tech performances' },
+        { id: 'anniversary', title: 'Anniversary Events (SkyFest Cape)', sub: 'Aviary Carnival & Wireframe Galleries' },
+        { id: 'shops', title: 'Shops & Spirits', sub: 'Weekly shop rotations & Traveling Spirit' },
+        { id: 'reset', title: 'Daily & Weekly Resets', sub: 'Midnight PT & Sunday Eye of Eden reset' }
+      ];
+
+      // -----------------------------------------------------------------------
+      // Deterministic Shard Eruption Tables (Sky Wiki Verified Derivation)
+      // -----------------------------------------------------------------------
+      var SHARD_REALMS = ['Daylight Prairie', 'Hidden Forest', 'Valley of Triumph', 'Golden Wasteland', 'Vault of Knowledge'];
+      var SHARD_GROUP_SEQ = [2, 1, 3, 0, 4, 1, 2, 0, 3, 1, 4, 0];
+      // Group configs: [isRed(0/1), firstPreStartMinInDay, stepHours, noShardDow1, noShardDow2]
+      // Pre-eruption starts at exact 10m mark; shard lands +8m40s (520s) later and ends +240m (4h) after pre-start!
+      var SHARD_GROUPS = [
+        [0, 110, 8, 6, 0], // G0 Regular: pre 01:50, lands 01:58:40 - 05:50:00, every 8h, off Sat/Sun
+        [0, 130, 8, 0, 1], // G1 Regular: pre 02:10, lands 02:18:40 - 06:10:00, every 8h, off Sun/Mon
+        [1, 460, 6, 1, 2], // G2 Strong:  pre 07:40, lands 07:48:40 - 11:40:00, every 6h, off Mon/Tue
+        [1, 140, 6, 2, 3], // G3 Strong:  pre 02:20, lands 02:28:40 - 06:20:00, every 6h, off Tue/Wed
+        [1, 210, 6, 3, 4]  // G4 Strong:  pre 03:30, lands 03:38:40 - 07:30:00, every 6h, off Wed/Thu
+      ];
+      var SHARD_AREAS = [
+        ['Butterfly Fields', 'Prairie Village', 'Prairie Caves', 'Bird Nest', 'Sanctuary Islands'],
+        ['Forest Brook', 'Boneyard', 'Sacred Pond', 'Treehouse', 'Elevated Clearing'],
+        ['Frozen Lake', 'Frozen Lake', 'Village of Dreams', 'Village of Dreams', 'Hermit Valley'],
+        ['Broken Temple', 'Battlefield', 'Graveyard', 'Crab Fields', 'Forgotten Ark'],
+        ['Starlight Desert', 'Starlight Desert', 'Jellyfish Cove', 'Jellyfish Cove', 'Jellyfish Cove']
+      ];
+      var SHARD_REWARDS = [
+        ['200 Light', '200 Light', '2.0 AC', '2.5 AC', '3.5 AC'],
+        ['200 Light', '200 Light', '2.5 AC', '3.5 AC', '3.5 AC'],
+        ['200 Light', '200 Light', '2.5 AC', '2.5 AC', '3.5 AC'],
+        ['200 Light', '200 Light', '2.0 AC', '2.5 AC', '3.5 AC'],
+        ['200 Light', '200 Light', '3.5 AC', '3.5 AC', '3.5 AC']
+      ];
+
+      function slotsEvery(stepH, startH, min, dur, prep) {
+        var a = [];
+        for (var h = startH; h < 24; h += stepH) a.push([h, min, dur, prep || 0]);
+        return a;
+      }
+      var slots15 = [];
+      for (var hh = 0; hh < 24; hh++) for (var mm = 0; mm < 60; mm += 15) slots15.push([hh, mm, 15, 0]);
+
+      var WIKI_BASE = 'https://sky-children-of-the-light.fandom.com/wiki/';
+      var EVENTS = [
+        { id: 'shard_eruption', cat: 'wax', name: 'Shard Eruption', short: 'Shard', realm: 'Rotating Kingdom Realm', note: '3h 51m active • Ascended Candles or 200 Light', wiki: WIKI_BASE + 'Shard_Eruptions', kind: 'shard', per: 360, hz: 1 },
+        { id: 'geyser', cat: 'wax', name: 'Polluted Geyser', short: 'Geyser', realm: 'Sanctuary Islands, Daylight Prairie', note: '10m eruption • ~1,000 Light cap', wiki: WIKI_BASE + 'Additional_Light_Sources', kind: 'slots', per: 120, hz: 1, slots: slotsEvery(2, 0, 5, 10, 5) },
+        { id: 'grandma', cat: 'wax', name: "Grandma's Dinner", short: 'Grandma', realm: 'Elevated Clearing, Hidden Forest', note: '10m dinner • ~600 Light/meal', wiki: WIKI_BASE + 'Additional_Light_Sources', kind: 'slots', per: 120, hz: 1, slots: slotsEvery(2, 0, 35, 10, 5) },
+        { id: 'turtle', cat: 'wax', name: 'Sunset Sanctuary Turtle', short: 'Turtle', realm: 'Sanctuary Islands, Daylight Prairie', note: '10m sunset • Darkness plant & clams', wiki: WIKI_BASE + 'Additional_Light_Sources', kind: 'slots', per: 120, hz: 1, slots: slotsEvery(2, 0, 50, 10, 0) },
+        { id: 'dreams_skater', cat: 'wax', name: 'Dreams Skater', short: 'Skater', realm: 'Village of Dreams Rink, Valley', note: 'Fri–Sun odd hours (15m) • ~400 cap', wiki: WIKI_BASE + 'Village_of_Dreams', kind: 'slots', per: 120, hz: 1, days: [5, 6, 0], hint: 'Runs Fri–Sun (PT)', slots: slotsEvery(2, 1, 0, 15, 0) },
+        { id: 'passage_quests', cat: 'quests', name: 'Passage Quests', short: 'Passage', realm: 'Passage Rock, Isle of Dawn', note: 'Restarts every 15m (:00, :15, :30, :45)', wiki: WIKI_BASE + 'Passage_Rock', kind: 'cont15', per: 15, hz: 0, slots: slots15 },
+        { id: 'nest_sunset', cat: 'quests', name: 'Nest Sunset', short: 'Nest Sunset', realm: 'Aviary Village / Player Nest', note: '10m hourly sunset (:40–:50)', wiki: WIKI_BASE + 'Season_of_Nesting', kind: 'slots', per: 60, hz: 1, slots: slotsEvery(1, 0, 40, 10, 0) },
+        { id: 'aurora_concert', cat: 'concerts', name: 'AURORA Concert', short: 'AURORA', realm: 'Coliseum, Valley (Wings of AURORA)', note: '48m voyage (:10–:58) • 10m seating :00', wiki: WIKI_BASE + 'AURORA_Concert', kind: 'slots', per: 120, hz: 1, slots: slotsEvery(2, 0, 10, 48, 10) },
+        { id: 'fireworks_festival', cat: 'concerts', name: "Aviary's Firework Festival", short: 'Fireworks', realm: 'Aviary Village Portals', note: '1st of month • Every 4h (10m show)', wiki: WIKI_BASE + "Aviary%27s_Firework_Festival", kind: 'm1', per: 240, hz: 0, slots: slotsEvery(4, 0, 0, 10, 0) },
+        { id: 'ball_game', cat: 'anniversary', name: 'Ball Game', short: 'Ball Game', realm: 'SkyFest Aviary (Wireframe Cape)', note: 'Odd hours :00–:12 (12m)', wiki: WIKI_BASE + 'Sky_Anniversary', kind: 'slots', per: 120, hz: 0, slots: slotsEvery(2, 1, 0, 12, 0) },
+        { id: 'oreo_party', cat: 'anniversary', name: 'Oreo Party', short: 'Oreo Party', realm: 'SkyFest Aviary (Wireframe Cape)', note: 'Odd hours :15–:27 (12m)', wiki: WIKI_BASE + 'Sky_Anniversary', kind: 'slots', per: 120, hz: 0, slots: slotsEvery(2, 1, 15, 12, 0) },
+        { id: 'spirits_parade', cat: 'anniversary', name: 'Spirits Parade', short: 'Parade', realm: 'SkyFest Aviary (Wireframe Cape)', note: 'Odd hours :30–:47 (17m)', wiki: WIKI_BASE + 'Sky_Anniversary', kind: 'slots', per: 120, hz: 0, slots: slotsEvery(2, 1, 30, 17, 0) },
+        { id: 'festival_fireworks', cat: 'anniversary', name: 'Festival Fireworks', short: 'Fireworks', realm: 'SkyFest Aviary (Wireframe Cape)', note: 'Odd hours :46–:00 (14m)', wiki: WIKI_BASE + 'Sky_Anniversary', kind: 'slots', per: 120, hz: 0, slots: slotsEvery(2, 1, 46, 14, 0) },
+        { id: 'wireframe_galleries', cat: 'anniversary', name: 'Wireframe Galleries', short: 'Galleries', realm: 'History & Art Galleries (Wireframe Cape)', note: 'Even hours :00–:00 (60m)', wiki: WIKI_BASE + 'Sky_Anniversary', kind: 'slots', per: 120, hz: 0, slots: slotsEvery(2, 0, 0, 60, 0) },
+        { id: 'traveling_spirit', cat: 'shops', name: 'Traveling Spirit Visit', short: 'Traveling Spirit', realm: 'Home & Aviary Village', note: 'Biweekly 96h • Thu 00:00 – Sun 23:59 PT', wiki: WIKI_BASE + 'Traveling_Spirits', kind: 'ts', per: 20160, hz: 0 },
+        { id: 'store_rotation', cat: 'shops', name: 'Store Item Rotation', short: 'Nesting Shop', realm: 'Nesting Workshop, Aviary Village', note: 'Weekly rotation Monday 00:00 PT', wiki: WIKI_BASE + 'Season_of_Nesting', kind: 'wk', dow: 1, per: 10080, hz: 0 },
+        { id: 'spell_shop', cat: 'shops', name: 'Spell Shop Regular Selection', short: 'Spell Shop', realm: 'Aviary Spell Shop & Forgotten Ark', note: 'Weekly restock Monday 00:00 PT', wiki: WIKI_BASE + 'Aviary_Village', kind: 'wk', dow: 1, per: 10080, hz: 0 },
+        { id: 'daily_reset', cat: 'reset', name: 'Daily Reset', short: 'Daily Reset', realm: 'All Realms, Quests & Chevrons', note: 'Daily 00:00 Midnight Sky Time (PT)', wiki: WIKI_BASE + 'Pieces_of_Light', kind: 'day', per: 1440, hz: 0 },
+        { id: 'weekly_reset', cat: 'reset', name: 'Weekly Reset (Eye of Eden)', short: 'Eden Reset', realm: 'Eye of Eden (63 Statues)', note: 'Every Sunday 00:00 Sky Time (PT)', wiki: WIKI_BASE + 'Eye_of_Eden', kind: 'wk', dow: 0, per: 10080, hz: 0 }
+      ];
+      var EV_MAP = {};
+      for (var ei = 0; ei < EVENTS.length; ei++) EV_MAP[EVENTS[ei].id] = EVENTS[ei];
+
+      var AVIARY = [
+        ['Sunrise Glow', 0, 10, 'Morning Fog'],
+        ['Morning Fog', 10, 15, 'Daytime'],
+        ['Daytime', 15, 40, 'Golden Sunset (Nest)'],
+        ['Golden Sunset (Nest)', 40, 50, 'Starry Night'],
+        ['Starry Night', 50, 60, 'Sunrise Glow']
+      ];
+
+      // -----------------------------------------------------------------------
+      // Fast Offset-Cached Wall Clock Math
+      // -----------------------------------------------------------------------
+      var skyFmt = new Intl.DateTimeFormat('en-US', {
+        timeZone: SKY_TZ, year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23', timeZoneName: 'short'
+      });
+      var locFmt = new Intl.DateTimeFormat('en-US', {
+        timeZone: LOCAL_TZ, year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+      });
+      var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      var DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+      var cachedMinuteBucket = -1, skyOffsetMs = -28800000, locOffsetMs = 0, skyTzShort = 'PST';
+
+      function probeZoneOffset(fmt, epochMs) {
+        var parts = fmt.formatToParts(new Date(epochMs));
+        var y = 0, mo = 0, d = 0, h = 0, mi = 0, s = 0, tz = 'PT';
+        for (var i = 0; i < parts.length; i++) {
+          var t = parts[i].type, v = parts[i].value;
+          if (t === 'year') y = +v;
+          else if (t === 'month') mo = +v;
+          else if (t === 'day') d = +v;
+          else if (t === 'hour') { h = +v; if (h === 24) h = 0; }
+          else if (t === 'minute') mi = +v;
+          else if (t === 'second') s = +v;
+          else if (t === 'timeZoneName') tz = v;
+        }
+        return { offsetMs: Date.UTC(y, mo - 1, d, h, mi, s) - Math.floor(epochMs / 1000) * 1000, tz: tz };
+      }
+
+      function refreshZoneOffsetsIfNeeded(ms) {
+        var minB = Math.floor(ms / 60000);
+        if (minB === cachedMinuteBucket) return;
+        cachedMinuteBucket = minB;
+        var sp = probeZoneOffset(skyFmt, ms);
+        skyOffsetMs = sp.offsetMs; skyTzShort = sp.tz;
+        locOffsetMs = probeZoneOffset(locFmt, ms).offsetMs;
+      }
+
+      function decomposeShifted(epochMs, offsetMs) {
+        var d = new Date(epochMs + offsetMs);
+        return {
+          y: d.getUTCFullYear(), mo: d.getUTCMonth() + 1, da: d.getUTCDate(),
+          dow: d.getUTCDay(), h: d.getUTCHours(), mi: d.getUTCMinutes(), s: d.getUTCSeconds()
+        };
+      }
+
+      var wallCache = new Map();
+      function skyWallToEpoch(y, mo, da, H, M) {
+        var key = y + ':' + mo + ':' + da + ':' + H + ':' + M;
+        var hit = wallCache.get(key);
+        if (hit !== undefined) return hit;
+        if (wallCache.size > 2500) wallCache.clear();
+        var target = Date.UTC(y, mo - 1, da, H, M, 0);
+        var guess = target - skyOffsetMs;
+        guess = target - probeZoneOffset(skyFmt, guess).offsetMs;
+        guess = target - probeZoneOffset(skyFmt, guess).offsetMs;
+        wallCache.set(key, guess);
+        return guess;
+      }
+
+      function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+
+      function fmtTime(epochMs, isSky, use12h, withSec) {
+        var off = isSky ? skyOffsetMs : locOffsetMs;
+        var totalSec = Math.floor((epochMs + off) / 1000);
+        var s = ((totalSec % 60) + 60) % 60;
+        var totalMin = Math.floor(totalSec / 60);
+        var m = ((totalMin % 60) + 60) % 60;
+        var h24 = ((Math.floor(totalMin / 60) % 24) + 24) % 24;
+        if (!use12h) return pad2(h24) + ':' + pad2(m) + (withSec ? ':' + pad2(s) : '');
+        return (h24 % 12 || 12) + ':' + pad2(m) + (withSec ? ':' + pad2(s) : '') + (h24 >= 12 ? ' PM' : ' AM');
+      }
+
+      function fmtDate(epochMs, isSky) {
+        var p = decomposeShifted(epochMs, isSky ? skyOffsetMs : locOffsetMs);
+        return DAYS[p.dow] + ', ' + MONTHS[p.mo - 1] + ' ' + p.da + ', ' + p.y;
+      }
+
+      function fmtShortDayTime(epochMs, refMs, isSky, use12h) {
+        var t = fmtTime(epochMs, isSky, use12h, false);
+        if (Math.abs(epochMs - refMs) < 72000000) return t;
+        var p = decomposeShifted(epochMs, isSky ? skyOffsetMs : locOffsetMs);
+        return DAYS[p.dow] + ', ' + MONTHS[p.mo - 1] + ' ' + p.da + ' • ' + t;
+      }
+
+      function fmtDur(ms, withSec) {
+        var sec = Math.max(0, Math.floor(ms / 1000));
+        var d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+        if (d > 0) return d + 'd ' + h + 'h ' + m + 'm';
+        if (h > 0) return withSec ? h + 'h ' + pad2(m) + 'm ' + pad2(s) + 's' : h + 'h ' + m + 'm';
+        return withSec ? m + 'm ' + pad2(s) + 's' : m + 'm';
+      }
+
+      // -----------------------------------------------------------------------
+      // Deterministic Shard Calculator for Any Sky Calendar Date
+      // -----------------------------------------------------------------------
+      function getShardDayInfo(y, mo, da) {
+        var noonMs = skyWallToEpoch(y, mo, da, 12, 0);
+        var p = decomposeShifted(noonMs, skyOffsetMs);
+        var rIdx = (p.da - 1) % 5;
+        var gIdx = SHARD_GROUP_SEQ[(p.da - 1) % 12];
+        var g = SHARD_GROUPS[gIdx];
+        var hasShard = (p.dow !== g[3] && p.dow !== g[4]);
+        var isRed = !!g[0];
+        var realm = SHARD_REALMS[rIdx];
+        var area = SHARD_AREAS[rIdx][gIdx];
+        var reward = SHARD_REWARDS[rIdx][gIdx];
+        var windows = [];
+        if (hasShard) {
+          for (var w = 0; w < 3; w++) {
+            var preMin = g[1] + w * g[2] * 60;
+            var preMs = skyWallToEpoch(p.y, p.mo, p.da, Math.floor(preMin / 60), preMin % 60);
+            windows.push({
+              p: preMs,               // Pre-eruption sky turns red (8m 40s)
+              s: preMs + 520000,      // Shard lands (+8m 40s)
+              e: preMs + 14400000,    // Shard cleanses (+4h from pre, 3h 51m 20s landed)
+              pm: 8.67,
+              isRed: isRed,
+              realm: realm,
+              area: area,
+              reward: reward
+            });
+          }
+        }
+        return {
+          y: p.y, mo: p.mo, da: p.da, dow: p.dow,
+          hasShard: hasShard, isRed: isRed,
+          realm: realm, area: area, reward: reward,
+          windows: windows
+        };
+      }
+
+      // -----------------------------------------------------------------------
+      // Memoized Schedule Engine
+      // -----------------------------------------------------------------------
+      var occCache = new Map();
+      function getOccs(ev, ms, sky) {
+        var k = ev.id + '|' + sky.y + '-' + sky.mo + '-' + sky.da;
+        var hit = occCache.get(k);
+        if (hit) return hit;
+        if (occCache.size > 120) occCache.clear();
+
+        var list = [];
+        if (ev.kind === 'shard') {
+          for (var sd = -1; sd <= 5; sd++) {
+            var sInfo = getShardDayInfo(sky.y, sky.mo, sky.da + sd);
+            for (var sw = 0; sw < sInfo.windows.length; sw++) list.push(sInfo.windows[sw]);
+          }
+        } else if (ev.kind === 'slots' || ev.kind === 'cont15') {
+          for (var dOff = -1; dOff <= 8; dOff++) {
+            var probeMs = skyWallToEpoch(sky.y, sky.mo, sky.da + dOff, 12, 0);
+            var dp = decomposeShifted(probeMs, skyOffsetMs);
+            if (ev.days && ev.days.indexOf(dp.dow) === -1) continue;
+            for (var i = 0; i < ev.slots.length; i++) {
+              var sl = ev.slots[i];
+              var st = skyWallToEpoch(dp.y, dp.mo, dp.da, sl[0], sl[1]);
+              list.push({ s: st, e: st + sl[2] * 60000, p: st - sl[3] * 60000, pm: sl[3] });
+            }
+          }
+        } else if (ev.kind === 'm1') {
+          for (var mOff = -1; mOff <= 2; mOff++) {
+            for (var j = 0; j < ev.slots.length; j++) {
+              var sl2 = ev.slots[j];
+              var st2 = skyWallToEpoch(sky.y, sky.mo + mOff, 1, sl2[0], sl2[1]);
+              list.push({ s: st2, e: st2 + sl2[2] * 60000, p: st2, pm: 0 });
+            }
+          }
+        } else if (ev.kind === 'ts') {
+          var anchor = skyWallToEpoch(2026, 12, 3, 0, 0);
+          var kc = Math.round((ms - anchor) / 1209600000);
+          for (var c = kc - 2; c <= kc + 2; c++) {
+            var tsS = skyWallToEpoch(2026, 12, 3 + c * 14, 0, 0);
+            var tsE = skyWallToEpoch(2026, 12, 7 + c * 14, 0, 0);
+            list.push({ s: tsS, e: tsE, p: tsS, pm: 0 });
+          }
+        }
+        list.sort(function (a, b) { return a.s - b.s; });
+        occCache.set(k, list);
+        return list;
+      }
+
+      function evalEvent(ev, ms, sky) {
+        if (ev.kind === 'day') {
+          var cs = skyWallToEpoch(sky.y, sky.mo, sky.da, 0, 0);
+          var ce = skyWallToEpoch(sky.y, sky.mo, sky.da + 1, 0, 0);
+          var tot = Math.max(1, ce - cs), el = Math.max(0, ms - cs), rem = Math.max(0, ce - ms);
+          return { ev: ev, st: 'reset', spot: 0, r: Math.min(1, el / tot), el: el, rem: rem, ws: cs, we: ce, ns: ce, nw: rem };
+        }
+        if (ev.kind === 'wk') {
+          var back = (sky.dow - ev.dow + 7) % 7;
+          var wcs = skyWallToEpoch(sky.y, sky.mo, sky.da - back, 0, 0);
+          var wce = skyWallToEpoch(sky.y, sky.mo, sky.da - back + 7, 0, 0);
+          var wtot = Math.max(1, wce - wcs), wel = Math.max(0, ms - wcs), wrem = Math.max(0, wce - ms);
+          return { ev: ev, st: 'reset', spot: 0, r: Math.min(1, wel / wtot), el: wel, rem: wrem, ws: wcs, we: wce, ns: wce, nw: wrem };
+        }
+
+        var occs = getOccs(ev, ms, sky);
+        var act = null, prp = null, prv = null, nxt = null;
+        for (var i = 0; i < occs.length; i++) {
+          var o = occs[i];
+          if (ms >= o.s && ms < o.e) act = o;
+          else if (o.pm > 0 && ms >= o.p && ms < o.s) prp = o;
+          if (o.e <= ms) prv = o;
+          if (o.s > ms && !nxt) nxt = o;
+        }
+
+        // Dynamic metadata for Shard Eruption row/card
+        if (ev.kind === 'shard') {
+          var refOcc = act || prp || nxt;
+          if (refOcc) {
+            ev.name = (refOcc.isRed ? 'Red Shard' : 'Black Shard') + ' (' + refOcc.area + ')';
+            ev.short = refOcc.isRed ? 'Red Shard' : 'Black Shard';
+            ev.realm = refOcc.realm + ' — ' + refOcc.area;
+            ev.note = (refOcc.isRed ? 'Strong Eruption • ' : 'Regular Eruption • ') + refOcc.reward + ' (3h 51m active)';
+            ev.isRedShard = refOcc.isRed;
+          }
+        }
+
+        if (ev.kind === 'cont15' && act) {
+          var cel = ms - act.s, ctot = act.e - act.s, crem = act.e - ms, gath = cel < 180000;
+          return {
+            ev: ev, st: gath ? 'live' : 'cont', lbl: gath ? 'GATHERING NOW' : 'ONGOING CYCLE', spot: 1,
+            r: Math.min(1, Math.max(0, cel / ctot)), el: cel, rem: crem, ws: act.s, we: act.e,
+            ns: nxt ? nxt.s : act.e, nw: nxt ? nxt.s - ms : crem
+          };
+        }
+        if (act) {
+          var ael = ms - act.s, atot = Math.max(1, act.e - act.s), arem = Math.max(0, act.e - ms);
+          var albl = ev.kind === 'ts' ? 'VISITING NOW' : (ev.kind === 'shard' ? (act.isRed ? 'RED SHARD ACTIVE' : 'BLACK SHARD ACTIVE') : 'LIVE NOW');
+          return {
+            ev: ev, st: 'live', lbl: albl, isRed: !!(ev.kind === 'shard' && act.isRed), spot: 1,
+            r: Math.min(1, Math.max(0, ael / atot)), el: ael, rem: arem, ws: act.s, we: act.e,
+            ns: nxt ? nxt.s : act.e, nw: nxt ? nxt.s - ms : arem
+          };
+        }
+        if (prp) {
+          var pel = ms - prp.p, ptot = Math.max(1, prp.s - prp.p), prem = Math.max(0, prp.s - ms);
+          return {
+            ev: ev, st: 'prep', lbl: ev.kind === 'shard' ? 'SKY TURNING RED' : 'PREP PHASE', spot: 1,
+            r: Math.min(1, Math.max(0, pel / ptot)), el: pel, rem: prem, ws: prp.s, we: prp.e,
+            ns: prp.s, nw: prem
+          };
+        }
+
+        var fn = nxt ? nxt.s : ms + ev.per * 60000;
+        var wait = Math.max(0, fn - ms);
+        var wTot = prv && nxt ? Math.max(1, nxt.s - prv.e) : ev.per * 60000;
+        var wEl = prv && nxt ? Math.max(0, ms - prv.e) : Math.max(0, wTot - wait);
+        var todayShard = ev.kind === 'shard' ? getShardDayInfo(sky.y, sky.mo, sky.da) : null;
+        var offDay = (ev.kind === 'm1' && sky.da !== 1) ||
+          (ev.days && ev.days.indexOf(sky.dow) === -1) ||
+          (todayShard && !todayShard.hasShard);
+
+        return {
+          ev: ev, st: wait <= 600000 ? 'soon' : 'up',
+          lbl: wait <= 600000 ? 'LANDING SOON' : (offDay ? 'SCHEDULED' : 'UPCOMING'),
+          offDay: offDay, spot: 0, r: Math.min(1, Math.max(0, wEl / wTot)),
+          el: wEl, rem: wait, ws: nxt ? nxt.s : fn, we: nxt ? nxt.e : fn, ns: fn, nw: wait
+        };
+      }
+
+      // -----------------------------------------------------------------------
+      // State & Persistence
+      // -----------------------------------------------------------------------
+      var STORE = 'sky_clock_progress_prefs_v1';
+      var state = {
+        zone: 'local', fmt: '24h', theme: 'dark', bars: true,
+        filter: 'all', q: '', col: {}, pin: ['shard_eruption', 'geyser', 'grandma', 'turtle'],
+        sound: false, simOpen: false, shardWeekOpen: false,
+        simReal: 0, simTarget: null, simOff: 0, chimeKey: ''
+      };
+
+      try {
+        var saved = JSON.parse(localStorage.getItem(STORE) || 'null');
+        if (saved) {
+          if (saved.displayZone) state.zone = saved.displayZone;
+          if (saved.timeFormat) state.fmt = saved.timeFormat;
+          if (saved.theme) state.theme = saved.theme;
+          if (typeof saved.showCycleBars === 'boolean') state.bars = saved.showCycleBars;
+          if (Array.isArray(saved.pinned)) state.pin = saved.pinned;
+          if (saved.collapsed) state.col = saved.collapsed;
+        }
+      } catch (e) {}
+
+      function save() {
+        try {
+          localStorage.setItem(STORE, JSON.stringify({
+            displayZone: state.zone, timeFormat: state.fmt, theme: state.theme,
+            showCycleBars: state.bars, pinned: state.pin, collapsed: state.col
+          }));
+        } catch (e) {}
+      }
+
+      function nowMs() {
+        var r = Date.now();
+        var b = state.simTarget !== null ? state.simTarget + (r - state.simReal) : r;
+        return b + state.simOff * 60000;
+      }
+
+      var actx = null;
+      function chime() {
+        try {
+          var AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          if (!actx) actx = new AC();
+          if (actx.state === 'suspended') actx.resume();
+          var t0 = actx.currentTime, freqs = [523.25, 659.25, 783.99, 1046.5];
+          for (var i = 0; i < 4; i++) {
+            var o = actx.createOscillator(), g = actx.createGain();
+            o.frequency.setValueAtTime(freqs[i], t0 + i * 0.13);
+            g.gain.setValueAtTime(0.0001, t0 + i * 0.13);
+            g.gain.exponentialRampToValueAtTime(0.09, t0 + i * 0.13 + 0.02);
+            g.gain.exponentialRampToValueAtTime(0.0001, t0 + i * 0.13 + 1.0);
+            o.connect(g); g.connect(actx.destination);
+            o.start(t0 + i * 0.13); o.stop(t0 + i * 0.13 + 1.05);
+          }
+        } catch (e) {}
+      }
+
+      // -----------------------------------------------------------------------
+      // Dirty-Checked Surgical DOM Helpers
+      // -----------------------------------------------------------------------
+      function txt(el, v) { if (el._t !== v) { el._t = v; el.textContent = v; } }
+      function cls(el, v) { if (el._c !== v) { el._c = v; el.className = v; } }
+      function bar(el, r) {
+        var q = Math.round(Math.max(0, Math.min(1, r)) * 1000) / 1000;
+        if (el._s !== q) { el._s = q; el.style.transform = 'scaleX(' + q + ')'; }
+      }
+      function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
+      var ui = {}, catMap = new Map(), rowMap = new Map(), spotMap = new Map();
+      var lastSpotKey = '', lastHzMin = -1, lastShardDayKey = '';
+
+      function buildSkeleton() {
+        var root = ui.cats;
+        for (var c = 0; c < CATEGORIES.length; c++) {
+          var cat = CATEGORIES[c], cid = cat.id;
+          var evs = EVENTS.filter(function (x) { return x.cat === cid; });
+
+          var sec = document.createElement('section');
+          sec.id = cid;
+          sec.className = 'card';
+
+          var hbtn = document.createElement('button');
+          hbtn.type = 'button';
+          hbtn.className = 'cat-btn';
+          hbtn.setAttribute('data-cat-toggle', cid);
+
+          var hl = document.createElement('div');
+          hl.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:.45rem';
+          hl.innerHTML = '<strong style="font-size:.88rem">' + esc(cat.title) + '</strong><span style="font-size:.72rem;color:var(--muted)">— ' + esc(cat.sub) + '</span>';
+          var lbadge = document.createElement('span');
+          lbadge.className = 'pill p-live hidden';
+          hl.appendChild(lbadge);
+
+          var arr = document.createElement('span');
+          arr.className = 'mono';
+          arr.style.cssText = 'font-size:.7rem;color:var(--muted)';
+          hbtn.appendChild(hl); hbtn.appendChild(arr);
+
+          var body = document.createElement('div');
+          var chead = document.createElement('div');
+          chead.className = 'chead';
+          chead.innerHTML = '<div>Event &amp; Location</div><div>Ongoing Status &amp; Progress</div><div>Current / Next</div><div style="text-align:right">Countdown</div>';
+          var rbox = document.createElement('div');
+
+          for (var i = 0; i < evs.length; i++) {
+            var ev = evs[i];
+            var row = document.createElement('div');
+            row.className = 'erow';
+
+            var c1 = document.createElement('div');
+            c1.style.cssText = 'display:flex;align-items:flex-start;gap:.45rem;min-width:0';
+            var pbtn = document.createElement('button');
+            pbtn.type = 'button';
+            pbtn.className = 'pin pin-toggle-btn';
+            pbtn.setAttribute('data-pin-id', ev.id);
+            var info = document.createElement('div');
+            info.style.cssText = 'min-width:0;flex:1';
+            var nmEl = document.createElement('strong');
+            nmEl.style.fontSize = '.83rem';
+            nmEl.textContent = ev.name;
+            var topLn = document.createElement('div');
+            topLn.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:.4rem';
+            topLn.appendChild(nmEl);
+            var wkA = document.createElement('a');
+            wkA.href = ev.wiki; wkA.target = '_blank'; wkA.rel = 'noopener noreferrer'; wkA.style.fontSize = '.68rem'; wkA.textContent = 'Wiki ↗';
+            topLn.appendChild(wkA);
+            var rlmEl = document.createElement('div');
+            rlmEl.style.cssText = 'font-size:.71rem;color:var(--muted)';
+            rlmEl.textContent = ev.realm;
+            var ntEl = document.createElement('div');
+            ntEl.style.cssText = 'font-size:.67rem;color:var(--dim)';
+            ntEl.textContent = ev.note;
+            info.appendChild(topLn); info.appendChild(rlmEl); info.appendChild(ntEl);
+            c1.appendChild(pbtn); c1.appendChild(info);
+
+            var c2 = document.createElement('div');
+            c2.style.cssText = 'display:flex;flex-direction:column;gap:.3rem';
+            var stTop = document.createElement('div'); stTop.className = 'row-b';
+            var pill = document.createElement('span');
+            var pct = document.createElement('span'); pct.className = 'mono'; pct.style.cssText = 'font-size:.72rem;font-weight:700';
+            stTop.appendChild(pill); stTop.appendChild(pct);
+
+            var bwrap = document.createElement('div'); bwrap.style.cssText = 'display:flex;flex-direction:column;gap:.22rem';
+            var trk = document.createElement('div'); trk.className = 'trk';
+            var fill = document.createElement('div'); fill.className = 'fill f-wait';
+            trk.appendChild(fill);
+            var cap = document.createElement('div'); cap.className = 'mono'; cap.style.cssText = 'font-size:.67rem;color:var(--muted)';
+            bwrap.appendChild(trk); bwrap.appendChild(cap);
+            c2.appendChild(stTop); c2.appendChild(bwrap);
+
+            var c3 = document.createElement('div'); c3.className = 'tnum';
+            var w1 = document.createElement('div'); w1.className = 'mono'; w1.style.cssText = 'font-size:.76rem;font-weight:700';
+            var w2 = document.createElement('div'); w2.className = 'mono'; w2.style.cssText = 'font-size:.67rem;color:var(--muted)';
+            c3.appendChild(w1); c3.appendChild(w2);
+
+            var c4 = document.createElement('div'); c4.className = 'tnum'; c4.style.textAlign = 'right';
+            var t1 = document.createElement('div'); t1.className = 'mono'; t1.style.cssText = 'font-size:.78rem;font-weight:800';
+            var t2 = document.createElement('div'); t2.className = 'mono'; t2.style.cssText = 'font-size:.67rem;color:var(--muted)';
+            c4.appendChild(t1); c4.appendChild(t2);
+
+            row.appendChild(c1); row.appendChild(c2); row.appendChild(c3); row.appendChild(c4);
+            rbox.appendChild(row);
+            rowMap.set(ev.id, { ev: ev, row: row, pbtn: pbtn, nmEl: nmEl, rlmEl: rlmEl, ntEl: ntEl, pill: pill, pct: pct, bwrap: bwrap, fill: fill, cap: cap, w1: w1, w2: w2, t1: t1, t2: t2 });
+          }
+
+          body.appendChild(chead); body.appendChild(rbox);
+          sec.appendChild(hbtn); sec.appendChild(body);
+          root.appendChild(sec);
+          catMap.set(cid, { sec: sec, hbtn: hbtn, body: body, lbadge: lbadge, arr: arr, ids: evs.map(function (e) { return e.id; }) });
+        }
+        var emp = document.createElement('div');
+        emp.className = 'card hidden';
+        emp.style.cssText = 'padding:1.5rem;text-align:center;font-size:.78rem;color:var(--muted)';
+        emp.textContent = 'No matching events found.';
+        root.appendChild(emp);
+        ui.empty = emp;
+      }
+
+      function makeSpotCard(ev) {
+        var el = document.createElement('article');
+        el.className = 'scard';
+        el.innerHTML =
+          '<div><div class="row-b"><span class="sp-pill"></span><div style="display:flex;align-items:center;gap:.35rem"><button type="button" class="pin pin-toggle-btn" data-pin-id="' + esc(ev.id) + '"></button><a href="' + esc(ev.wiki) + '" target="_blank" rel="noopener noreferrer" style="font-size:.68rem">Wiki ↗</a></div></div>' +
+          '<div class="sp-nm" style="font-size:.9rem;font-weight:800;margin-top:.2rem"></div>' +
+          '<div class="sp-rlm" style="font-size:.7rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div></div>' +
+          '<div style="display:flex;flex-direction:column;gap:.32rem">' +
+          '<div class="row-b tnum"><span class="sp-el mono" style="font-size:.71rem;color:var(--fg2)"></span><strong class="sp-rem mono" style="font-size:.78rem"></strong></div>' +
+          '<div class="trk trk-lg"><div class="sp-fill fill f-live"></div></div>' +
+          '<div class="row-b tnum" style="font-size:.68rem;color:var(--muted)"><span class="sp-win mono"></span><strong class="sp-pct mono" style="color:var(--fg)"></strong></div>' +
+          '<div class="sp-nxt mono" style="font-size:.67rem;color:var(--muted)"></div></div>';
+        return {
+          card: el,
+          pill: el.querySelector('.sp-pill'),
+          pbtn: el.querySelector('.pin-toggle-btn'),
+          nm: el.querySelector('.sp-nm'),
+          rlm: el.querySelector('.sp-rlm'),
+          elap: el.querySelector('.sp-el'),
+          rem: el.querySelector('.sp-rem'),
+          fill: el.querySelector('.sp-fill'),
+          win: el.querySelector('.sp-win'),
+          pct: el.querySelector('.sp-pct'),
+          nxt: el.querySelector('.sp-nxt')
+        };
+      }
+
+      function updateShardPanel(t, sky, shardEval, isSky, u12, tzLbl) {
+        var info = getShardDayInfo(sky.y, sky.mo, sky.da);
+        var dayKey = sky.y + '-' + sky.mo + '-' + sky.da + '|' + state.zone + '|' + state.fmt;
+
+        if (!info.hasShard) {
+          cls(ui.shType, 'pill p-mut');
+          txt(ui.shType, 'No Shard Today');
+          txt(ui.shHead, 'Peaceful Skies Across All Realms Today');
+          cls(ui.shRew, 'pill p-mut mono hidden');
+          txt(ui.shLeft, 'Next Shard lands ' + fmtShortDayTime(shardEval.ns, t, isSky, u12) + ' ' + tzLbl);
+          ui.shRight.style.color = 'var(--sky)';
+          txt(ui.shRight, 'in ' + fmtDur(shardEval.nw, true));
+          cls(ui.shBar, 'fill f-wait');
+          bar(ui.shBar, shardEval.r);
+          ui.shSlots.innerHTML = '';
+        } else {
+          cls(ui.shType, info.isRed ? 'pill p-rose' : 'pill p-sky');
+          txt(ui.shType, info.isRed ? '● Strong Red Shard' : '● Regular Black Shard');
+          txt(ui.shHead, info.realm + ' — ' + info.area);
+          cls(ui.shRew, info.isRed ? 'pill p-rose mono' : 'pill p-sky mono');
+          txt(ui.shRew, info.reward);
+
+          var isL = shardEval.st === 'live', isP = shardEval.st === 'prep';
+          if (isL) {
+            txt(ui.shLeft, 'Active on ground • ' + fmtDur(shardEval.el, true) + ' elapsed (' + Math.round(shardEval.r * 100) + '%)');
+            ui.shRight.style.color = info.isRed ? 'var(--rose)' : 'var(--em)';
+            txt(ui.shRight, 'Cleanses in ' + fmtDur(shardEval.rem, true));
+            cls(ui.shBar, info.isRed ? 'fill f-rose' : 'fill f-live');
+            bar(ui.shBar, shardEval.r);
+          } else if (isP) {
+            txt(ui.shLeft, 'Eden erupting / Sky turning red (8m 40s pre-phase)');
+            ui.shRight.style.color = 'var(--am)';
+            txt(ui.shRight, 'Lands in ' + fmtDur(shardEval.rem, true));
+            cls(ui.shBar, 'fill f-prep');
+            bar(ui.shBar, shardEval.r);
+          } else {
+            var allDone = t >= info.windows[2].e;
+            txt(ui.shLeft, allDone ? "All 3 of today's eruptions have ended" : 'Waiting for next eruption window');
+            ui.shRight.style.color = 'var(--sky)';
+            txt(ui.shRight, 'Next in ' + fmtDur(shardEval.nw, true));
+            cls(ui.shBar, 'fill f-wait');
+            bar(ui.shBar, shardEval.r);
+          }
+
+          // Render 3 window cards cleanly
+          var sHtml = '';
+          for (var w = 0; w < info.windows.length; w++) {
+            var win = info.windows[w];
+            var wLive = t >= win.s && t < win.e;
+            var wPrep = t >= win.p && t < win.s;
+            var wDone = t >= win.e;
+            var stTxt = wLive
+              ? 'LIVE • ' + fmtDur(win.e - t, false) + ' left'
+              : (wPrep ? 'Sky Red • Lands ' + fmtDur(win.s - t, true) : (wDone ? 'Cleansed' : 'in ' + fmtDur(win.s - t, false)));
+            var cardCls = wLive ? (info.isRed ? 'sh-slot on' : 'sh-slot on-blk') : 'sh-slot';
+            sHtml +=
+              '<div class="' + cardCls + '">' +
+                '<div class="row-b"><strong style="font-size:.72rem">Eruption #' + (w + 1) + '</strong><span class="mono" style="font-size:.67rem;color:' + (wLive ? (info.isRed ? 'var(--rose)' : 'var(--em)') : (wDone ? 'var(--dim)' : 'var(--sky)')) + '">' + esc(stTxt) + '</span></div>' +
+                '<div class="mono tnum" style="font-size:.73rem;color:var(--fg2)">' + esc(fmtTime(win.s, isSky, u12, false) + ' – ' + fmtTime(win.e, isSky, u12, false) + ' ' + tzLbl) + '</div>' +
+              '</div>';
+          }
+          ui.shSlots.innerHTML = sHtml;
+        }
+
+        if (dayKey !== lastShardDayKey) {
+          lastShardDayKey = dayKey;
+          var wHtml = '';
+          for (var d = 0; d < 7; d++) {
+            var di = getShardDayInfo(sky.y, sky.mo, sky.da + d);
+            var dLbl = d === 0 ? 'Today (' + DAYS[di.dow] + ')' : DAYS[di.dow] + ', ' + MONTHS[di.mo - 1] + ' ' + di.da;
+            var badge = !di.hasShard
+              ? '<span style="color:var(--dim)">⚪ No Shard</span>'
+              : (di.isRed ? '<strong style="color:var(--rose)">🔴 Red • ' + esc(di.reward) + '</strong>' : '<strong style="color:var(--sky)">⚫ Black • 200</strong>');
+            var loc = !di.hasShard ? 'Peaceful day' : esc(di.area);
+            var firstWin = di.hasShard ? fmtTime(di.windows[0].s, isSky, u12, false) + ' (×3)' : '—';
+            wHtml +=
+              '<div class="sh-day' + (d === 0 ? ' today' : '') + '">' +
+                '<div style="font-weight:700;color:var(--fg2)">' + esc(dLbl) + '</div>' +
+                '<div>' + badge + '</div>' +
+                '<div style="color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + loc + '</div>' +
+                '<div class="mono" style="font-size:.64rem;color:var(--dim)">' + esc(firstWin) + '</div>' +
+              '</div>';
+          }
+          ui.shWeekGrid.innerHTML = wHtml;
+        }
+      }
+
+      function tick(instantJump) {
+        if (instantJump) document.body.classList.add('instant');
+
+        var t = nowMs();
+        refreshZoneOffsetsIfNeeded(t);
+        var sky = decomposeShifted(t, skyOffsetMs);
+        var isSky = state.zone === 'sky';
+        var u12 = state.fmt === '12h';
+        var tzLbl = isSky ? 'PT' : 'Local';
+
+        var evals = new Array(EVENTS.length);
+        var emap = {}, daily = null, shardEval = null;
+        for (var i = 0; i < EVENTS.length; i++) {
+          var res = evalEvent(EVENTS[i], t, sky);
+          evals[i] = res;
+          emap[EVENTS[i].id] = res;
+          if (EVENTS[i].id === 'daily_reset') daily = res;
+          else if (EVENTS[i].id === 'shard_eruption') shardEval = res;
+        }
+
+        // Update Shard row text if dynamic area changed
+        var shRow = rowMap.get('shard_eruption');
+        if (shRow) {
+          txt(shRow.nmEl, EV_MAP.shard_eruption.name);
+          txt(shRow.rlmEl, EV_MAP.shard_eruption.realm);
+          txt(shRow.ntEl, EV_MAP.shard_eruption.note);
+        }
+
+        // 1. Clocks & Aviary
+        txt(ui.skyTz, skyTzShort + ' (UTC' + (skyTzShort === 'PDT' ? '-7' : '-8') + ')');
+        txt(ui.skyTime, fmtTime(t, true, u12, true));
+        txt(ui.skyDate, fmtDate(t, true) + ' • Sky Server');
+        txt(ui.locTz, LOCAL_TZ);
+        txt(ui.locTime, fmtTime(t, false, u12, true));
+        txt(ui.locDate, fmtDate(t, false));
+        if (daily) {
+          txt(ui.dayPct, (daily.r * 100).toFixed(1) + '%');
+          bar(ui.dayBar, daily.r);
+          txt(ui.rstLbl, fmtTime(daily.ns, false, u12, false));
+          txt(ui.rstCnt, fmtDur(daily.rem, true));
+        }
+        if (state.simTarget !== null || state.simOff !== 0) {
+          txt(ui.simDesc, fmtDate(t, true) + ' ' + fmtTime(t, true, false, true) + ' ' + skyTzShort);
+        }
+
+        var mih = sky.mi + sky.s / 60, av = AVIARY[0];
+        for (var a = 0; a < AVIARY.length; a++) {
+          if (mih >= AVIARY[a][1] && mih < AVIARY[a][2]) { av = AVIARY[a]; break; }
+        }
+        var avS = skyWallToEpoch(sky.y, sky.mo, sky.da, sky.h, av[1]);
+        var avE = skyWallToEpoch(sky.y, sky.mo, sky.da, sky.h, av[2]);
+        var avR = Math.min(1, Math.max(0, (t - avS) / Math.max(1, avE - avS)));
+        txt(ui.avName, av[0]);
+        txt(ui.avRem, fmtDur(Math.max(0, avE - t), true) + ' left');
+        txt(ui.avWin, fmtTime(avS, isSky, u12, false) + ' – ' + fmtTime(avE, isSky, u12, false) + ' ' + tzLbl);
+        txt(ui.avNxt, 'Next: ' + av[3]);
+        txt(ui.avPct, Math.round(avR * 100) + '%');
+        bar(ui.avBar, avR);
+
+        // 2. Built-in Shard Panel
+        if (shardEval) updateShardPanel(t, sky, shardEval, isSky, u12, tzLbl);
+
+        // 3. Ongoing Spotlight
+        var spots = [];
+        for (var s = 0; s < evals.length; s++) if (evals[s].spot) spots.push(evals[s]);
+        var ord = { live: 0, prep: 1, cont: 2 };
+        spots.sort(function (x, y) { return ord[x.st] !== ord[y.st] ? ord[x.st] - ord[y.st] : x.rem - y.rem; });
+
+        var skey = spots.map(function (x) { return x.ev.id + ':' + x.st; }).join('|');
+        if (skey !== lastSpotKey) {
+          lastSpotKey = skey;
+          ui.spotGrid.innerHTML = '';
+          if (!spots.length) {
+            ui.spotGrid.innerHTML = '<div style="grid-column:1/-1;padding:.75rem;border-radius:.55rem;background:var(--sub);font-size:.74rem;color:var(--muted)">No discrete events mid-run right now. Click <strong>Preview Time</strong> above to inspect active progress bars.</div>';
+          } else {
+            for (var k = 0; k < spots.length; k++) {
+              var eid = spots[k].ev.id, sr = spotMap.get(eid);
+              if (!sr) { sr = makeSpotCard(spots[k].ev); spotMap.set(eid, sr); }
+              ui.spotGrid.appendChild(sr.card);
+            }
+          }
+        }
+        txt(ui.spotCnt, spots.length + ' active');
+        for (var sp = 0; sp < spots.length; sp++) {
+          var it = spots[sp], ref = spotMap.get(it.ev.id), isP = it.st === 'prep', isRedS = !!it.isRed, pin = state.pin.indexOf(it.ev.id) !== -1;
+          txt(ref.nm, it.ev.name);
+          txt(ref.rlm, it.ev.realm);
+          cls(ref.card, isP ? 'scard prep' : (isRedS ? 'scard shard-red' : 'scard'));
+          cls(ref.pill, isP ? 'sp-pill pill p-prep' : (isRedS ? 'sp-pill pill p-rose' : 'sp-pill pill p-live'));
+          txt(ref.pill, '● ' + it.lbl);
+          cls(ref.pbtn, pin ? 'pin pin-toggle-btn on' : 'pin pin-toggle-btn');
+          txt(ref.pbtn, pin ? '★' : '☆');
+          txt(ref.elap, fmtDur(it.el, true) + ' elapsed');
+          ref.rem.style.color = isP ? 'var(--am)' : (isRedS ? 'var(--rose)' : 'var(--em)');
+          txt(ref.rem, (isP ? 'Starts in ' : 'Ends in ') + fmtDur(it.rem, true));
+          cls(ref.fill, isP ? 'sp-fill fill f-prep' : (isRedS ? 'sp-fill fill f-rose' : 'sp-fill fill f-live'));
+          bar(ref.fill, it.r);
+          var slb = fmtTime(it.ws, isSky, u12, false), elb = fmtTime(it.we, isSky, u12, false);
+          txt(ref.win, slb + ' – ' + elb + ' ' + tzLbl);
+          txt(ref.pct, Math.round(it.r * 100) + '%');
+          txt(ref.nxt, isP ? 'Active window: ' + slb + ' – ' + elb : 'Next: ' + fmtShortDayTime(it.ns, t, isSky, u12));
+        }
+
+        // 4. Category Rows
+        var q = state.q.trim().toLowerCase(), visTot = 0;
+        for (var c = 0; c < CATEGORIES.length; c++) {
+          var cid = CATEGORIES[c].id, cr = catMap.get(cid), visC = 0, liveC = 0;
+          for (var r = 0; r < cr.ids.length; r++) {
+            var id = cr.ids[r], m = emap[id], rr = rowMap.get(id), ev = rr.ev, isPin = state.pin.indexOf(id) !== -1;
+            var ok = true;
+            if (state.filter === 'active' && !m.spot) ok = false;
+            else if (state.filter === 'pinned' && !isPin) ok = false;
+            else if (q && (ev.name + ' ' + ev.realm + ' ' + ev.note).toLowerCase().indexOf(q) === -1) ok = false;
+
+            if (!ok) { cls(rr.row, 'erow hidden'); continue; }
+            visC++; visTot++;
+            var isL = m.st === 'live', isPr = m.st === 'prep', isCt = m.st === 'cont', isRs = m.st === 'reset', isRedR = !!m.isRed;
+            if (isL || isPr) liveC++;
+
+            cls(rr.row, isL ? (isRedR ? 'erow rrose' : 'erow rlive') : (isPr ? 'erow rprep' : 'erow'));
+            cls(rr.pbtn, isPin ? 'pin pin-toggle-btn on' : 'pin pin-toggle-btn');
+            txt(rr.pbtn, isPin ? '★' : '☆');
+
+            var showB = true;
+            if (isL) {
+              cls(rr.pill, isRedR ? 'pill p-rose' : 'pill p-live'); txt(rr.pill, '● ' + m.lbl);
+              cls(rr.fill, isRedR ? 'fill f-rose' : 'fill f-live'); txt(rr.cap, fmtDur(m.el, true) + ' in • ' + fmtDur(m.rem, true) + ' left');
+            } else if (isPr) {
+              cls(rr.pill, 'pill p-prep'); txt(rr.pill, '● ' + m.lbl);
+              cls(rr.fill, 'fill f-prep'); txt(rr.cap, 'Starts in ' + fmtDur(m.rem, true));
+            } else if (isCt) {
+              cls(rr.pill, 'pill p-sky'); txt(rr.pill, '15m RITUAL CYCLE');
+              cls(rr.fill, 'fill f-sky'); txt(rr.cap, fmtDur(m.el, true) + ' into 15m slot');
+            } else if (isRs) {
+              cls(rr.pill, 'pill p-ind'); txt(rr.pill, 'CYCLE PROGRESS');
+              cls(rr.fill, 'fill f-sky'); txt(rr.cap, fmtDur(m.el, false) + ' elapsed');
+            } else {
+              cls(rr.pill, m.st === 'soon' ? 'pill p-sky' : 'pill p-mut'); txt(rr.pill, m.lbl);
+              showB = state.bars; cls(rr.fill, 'fill f-wait'); txt(rr.cap, 'Wait cycle');
+            }
+
+            cls(rr.bwrap, showB ? '' : 'hidden');
+            cls(rr.pct, showB ? 'mono' : 'mono hidden');
+            if (showB) { txt(rr.pct, Math.round(m.r * 100) + '%'); bar(rr.fill, m.r); }
+
+            if (isL || isPr || isCt) {
+              txt(rr.w1, fmtTime(m.ws, isSky, u12, false) + ' – ' + fmtTime(m.we, isSky, u12, false) + ' ' + tzLbl);
+              txt(rr.w2, 'Next: ' + fmtShortDayTime(m.ns, t, isSky, u12));
+            } else if (isRs) {
+              txt(rr.w1, fmtShortDayTime(m.ns, t, isSky, u12) + ' ' + tzLbl);
+              txt(rr.w2, id === 'daily_reset' ? '24h cycle' : '7d cycle');
+            } else {
+              txt(rr.w1, fmtShortDayTime(m.ns, t, isSky, u12) + ' ' + tzLbl);
+              txt(rr.w2, m.offDay ? (ev.hint || (ev.kind === 'shard' ? 'No Shard today' : '1st of month (PT)')) : fmtTime(m.ws, isSky, u12, false) + ' – ' + fmtTime(m.we, isSky, u12, false));
+            }
+
+            rr.t1.style.color = isL ? (isRedR ? 'var(--rose)' : 'var(--em)') : (isPr ? 'var(--am)' : 'var(--sky)');
+            txt(rr.t1, (isL ? 'Ends in ' : (isPr ? 'Starts in ' : (isCt ? 'Next in ' : 'in '))) + fmtDur(isL || isPr || isCt ? m.rem : m.nw, true));
+            txt(rr.t2, isL ? 'Next in ' + fmtDur(m.nw, false) : (isPr ? Math.round((m.we - m.ws) / 60000) + 'm active' : (isRs ? 'Until reset' : 'Until start')));
+          }
+
+          if (!visC) {
+            cls(cr.sec, 'card hidden');
+          } else {
+            cls(cr.sec, 'card');
+            cls(cr.lbadge, liveC ? 'pill p-live' : 'pill p-live hidden');
+            if (liveC) txt(cr.lbadge, liveC + ' ongoing');
+            var col = !!state.col[cid];
+            cls(cr.hbtn, col ? 'cat-btn closed' : 'cat-btn');
+            cls(cr.body, col ? 'hidden' : '');
+            txt(cr.arr, col ? 'Show ▼' : 'Hide ▲');
+          }
+        }
+        cls(ui.empty, visTot ? 'card hidden' : 'card');
+
+        var hzBucket = Math.floor(t / 30000);
+        if (instantJump || hzBucket !== lastHzMin) {
+          lastHzMin = hzBucket;
+          renderHorizon(t, sky, isSky, u12);
+        }
+
+        if (state.sound && state.simTarget === null && state.simOff === 0) {
+          for (var ci = 0; ci < evals.length; ci++) {
+            var ce = evals[ci];
+            if (state.pin.indexOf(ce.ev.id) !== -1 && (ce.st === 'live' || ce.st === 'prep') && ce.el < 2500) {
+              var ck = ce.ev.id + ':' + ce.st + ':' + ce.ws;
+              if (state.chimeKey !== ck) { state.chimeKey = ck; chime(); toast((ce.st === 'prep' ? 'Prep: ' : 'Live: ') + ce.ev.name); }
+            }
+          }
+        }
+
+        if (instantJump) {
+          requestAnimationFrame(function () { document.body.classList.remove('instant'); });
+        }
+      }
+
+      function renderHorizon(t, sky, isSky, u12) {
+        var s0 = t - 900000, s1 = t + 6300000, span = 7200000;
+        var html = '';
+        for (var i = 0; i < EVENTS.length; i++) {
+          var ev = EVENTS[i];
+          if (!ev.hz) continue;
+          var occs = getOccs(ev, t, sky), segs = '';
+          for (var j = 0; j < occs.length; j++) {
+            var o = occs[j];
+            if (o.pm > 0 && o.s > s0 && o.p < s1) {
+              var pl = Math.max(0, (o.p - s0) / span * 100), pr = Math.min(100, (o.s - s0) / span * 100);
+              segs += '<div class="hseg hs-p" style="left:' + pl.toFixed(1) + '%;width:' + Math.max(0.5, pr - pl).toFixed(1) + '%"></div>';
+            }
+            if (o.e > s0 && o.s < s1) {
+              var sl = Math.max(0, (o.s - s0) / span * 100), sr = Math.min(100, (o.e - s0) / span * 100);
+              var isNow = t >= o.s && t < o.e;
+              var sc = isNow ? (o.isRed ? 'hs-r' : 'hs-l') : 'hs-u';
+              segs += '<div class="hseg ' + sc + '" style="left:' + sl.toFixed(1) + '%;width:' + Math.max(1, sr - sl).toFixed(1) + '%"></div>';
+            }
+          }
+          html += '<div class="hrow"><div style="font-weight:600;color:var(--fg2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(ev.short) + '</div><div class="htrk">' + segs + '<div class="hnow" style="left:12.5%"></div></div></div>';
+        }
+        var offs = [-15, 0, 30, 60, 90], tks = '';
+        for (var k = 0; k < offs.length; k++) {
+          var o2 = offs[k], p2 = (o2 + 15) / 120 * 100;
+          tks += '<span class="mono" style="position:absolute;transform:translateX(-50%);font-size:.63rem;' + (o2 === 0 ? 'color:var(--rose);font-weight:700;' : 'color:var(--dim);') + 'left:' + p2.toFixed(1) + '%">' + (o2 === 0 ? 'NOW' : esc(fmtTime(t + o2 * 60000, isSky, u12, false))) + '</span>';
+        }
+        ui.hz.innerHTML = html + '<div class="hrow"><div></div><div style="position:relative;height:.85rem">' + tks + '</div></div>';
+      }
+
+      var timerId = null;
+      function scheduleNextSecond() {
+        if (timerId !== null) clearTimeout(timerId);
+        if (document.hidden) { timerId = null; return; }
+        timerId = setTimeout(function () {
+          tick(false);
+          scheduleNextSecond();
+        }, 1005 - (Date.now() % 1000));
+      }
+
+      var toastTm = null;
+      function toast(m) {
+        txt(ui.tTxt, m);
+        ui.tBox.classList.add('on');
+        if (toastTm) clearTimeout(toastTm);
+        toastTm = setTimeout(function () { ui.tBox.classList.remove('on'); }, 2000);
+      }
+
+      function syncUI() {
+        var dk = state.theme === 'dark';
+        document.documentElement.classList.toggle('dark', dk);
+        document.documentElement.classList.toggle('light', !dk);
+        cls(ui.bLoc, state.zone === 'local' ? 'sbtn on-loc' : 'sbtn');
+        cls(ui.bSky, state.zone === 'sky' ? 'sbtn on-sky' : 'sbtn');
+        txt(ui.bFmt, state.fmt.toUpperCase());
+        ui.chkBars.checked = state.bars;
+        txt(ui.pinCnt, String(state.pin.length));
+        txt(ui.sndLbl, state.sound ? 'Chime On' : 'Chime Off');
+        cls(ui.bSnd, state.sound ? 'btn btn-am' : 'btn');
+
+        var tabs = document.querySelectorAll('.filter-tab-btn');
+        for (var i = 0; i < tabs.length; i++) {
+          cls(tabs[i], tabs[i].getAttribute('data-filter') === state.filter ? 'filter-tab-btn tab on' : 'filter-tab-btn tab');
+        }
+        ui.simDrw.classList.toggle('hidden', !state.simOpen);
+        ui.simBan.classList.toggle('hidden', state.simTarget === null && state.simOff === 0);
+        txt(ui.simRead, (state.simOff >= 0 ? '+' : '') + state.simOff + ' min');
+        ui.shWeekWrap.classList.toggle('hidden', !state.shardWeekOpen);
+        txt(ui.bShWeek, state.shardWeekOpen ? '7-Day Forecast ▲' : '7-Day Forecast ▼');
+      }
+
+      function setPreset(p) {
+        refreshZoneOffsetsIfNeeded(Date.now());
+        var rs = decomposeShifted(Date.now(), skyOffsetMs);
+        state.simOff = 0; ui.simSld.value = '0'; state.simReal = Date.now();
+        if (p === 'geyser_prep') state.simTarget = skyWallToEpoch(rs.y, rs.mo, rs.da, 6, 3) + 15000;
+        else if (p === 'geyser_live') state.simTarget = skyWallToEpoch(rs.y, rs.mo, rs.da, 6, 9) + 20000;
+        else if (p === 'grandma_live') state.simTarget = skyWallToEpoch(rs.y, rs.mo, rs.da, 6, 39) + 10000;
+        else if (p === 'turtle_sunset') state.simTarget = skyWallToEpoch(rs.y, rs.mo, rs.da, 6, 46);
+        else if (p === 'turtle_live') state.simTarget = skyWallToEpoch(rs.y, rs.mo, rs.da, 6, 54) + 30000;
+        else if (p === 'shard_red_live') state.simTarget = skyWallToEpoch(2026, 11, 29, 10, 15);
+        else if (p === 'weekend_skater') state.simTarget = skyWallToEpoch(2026, 12, 4, 7, 6) + 15000;
+        else if (p === 'monthly_fireworks') state.simTarget = skyWallToEpoch(rs.y, rs.mo + 1, 1, 4, 4) + 20000;
+        syncUI(); tick(true);
+      }
+
+      function resetSim() {
+        state.simTarget = null; state.simOff = 0; ui.simSld.value = '0';
+        syncUI(); tick(true); toast('Synced to live clock');
+      }
+
+      function init() {
+        ui.bLoc = document.getElementById('btn-zone-local');
+        ui.bSky = document.getElementById('btn-zone-sky');
+        ui.bFmt = document.getElementById('btn-format-toggle');
+        ui.bSnd = document.getElementById('btn-sound-toggle');
+        ui.sndLbl = document.getElementById('sound-label');
+        ui.bSim = document.getElementById('btn-sim-panel');
+        ui.bThm = document.getElementById('btn-theme-toggle');
+        ui.bDep = document.getElementById('btn-deploy-modal');
+        ui.simBan = document.getElementById('sim-active-banner');
+        ui.simDesc = document.getElementById('sim-banner-desc');
+        ui.bBanRst = document.getElementById('btn-banner-reset');
+        ui.simDrw = document.getElementById('sim-drawer');
+        ui.bSimRst = document.getElementById('btn-sim-reset');
+        ui.simSld = document.getElementById('sim-offset-slider');
+        ui.simRead = document.getElementById('sim-offset-readout');
+        ui.skyTz = document.getElementById('sky-tz-badge');
+        ui.skyTime = document.getElementById('clock-sky-time');
+        ui.skyDate = document.getElementById('clock-sky-date');
+        ui.dayPct = document.getElementById('sky-day-pct');
+        ui.dayBar = document.getElementById('sky-day-bar');
+        ui.locTz = document.getElementById('local-tz-badge');
+        ui.locTime = document.getElementById('clock-local-time');
+        ui.locDate = document.getElementById('clock-local-date');
+        ui.rstLbl = document.getElementById('next-reset-local-label');
+        ui.rstCnt = document.getElementById('next-reset-countdown');
+        ui.avName = document.getElementById('aviary-phase-name');
+        ui.avRem = document.getElementById('aviary-phase-remaining');
+        ui.avWin = document.getElementById('aviary-phase-window');
+        ui.avNxt = document.getElementById('aviary-next-label');
+        ui.avPct = document.getElementById('aviary-phase-pct');
+        ui.avBar = document.getElementById('aviary-phase-bar');
+        ui.spotCnt = document.getElementById('ongoing-count-badge');
+        ui.spotGrid = document.getElementById('ongoing-cards-grid');
+        ui.shType = document.getElementById('sh-type-pill');
+        ui.shHead = document.getElementById('sh-headline');
+        ui.shRew = document.getElementById('sh-reward-pill');
+        ui.shLeft = document.getElementById('sh-status-left');
+        ui.shRight = document.getElementById('sh-status-right');
+        ui.shBar = document.getElementById('sh-progress-bar');
+        ui.shSlots = document.getElementById('sh-slots-grid');
+        ui.bShWeek = document.getElementById('btn-toggle-shard-week');
+        ui.shWeekWrap = document.getElementById('sh-week-wrap');
+        ui.shWeekGrid = document.getElementById('sh-week-grid');
+        ui.hz = document.getElementById('horizon-timeline');
+        ui.pinCnt = document.getElementById('pinned-count-label');
+        ui.chkBars = document.getElementById('chk-cycle-bars');
+        ui.inpQ = document.getElementById('input-search');
+        ui.bClrQ = document.getElementById('btn-clear-search');
+        ui.cats = document.getElementById('categories-container');
+        ui.bTest = document.getElementById('btn-test-chime');
+        ui.mod = document.getElementById('deploy-modal');
+        ui.bClsM = document.getElementById('btn-close-modal');
+        ui.bDoneM = document.getElementById('btn-modal-done');
+        ui.bCopy = document.getElementById('btn-copy-git');
+        ui.gitPre = document.getElementById('git-commands-code');
+        ui.tBox = document.getElementById('toast-box');
+        ui.tTxt = document.getElementById('toast-text');
+
+        buildSkeleton();
+        syncUI();
+
+        ui.bLoc.addEventListener('click', function () { state.zone = 'local'; save(); syncUI(); tick(true); });
+        ui.bSky.addEventListener('click', function () { state.zone = 'sky'; save(); syncUI(); tick(true); });
+        ui.bFmt.addEventListener('click', function () { state.fmt = state.fmt === '24h' ? '12h' : '24h'; save(); syncUI(); tick(true); });
+        ui.bSnd.addEventListener('click', function () { state.sound = !state.sound; if (state.sound) chime(); syncUI(); toast(state.sound ? 'Chime enabled' : 'Chime muted'); });
+        ui.bTest.addEventListener('click', function () { chime(); toast('Playing bell chime ♪'); });
+        ui.bSim.addEventListener('click', function () { state.simOpen = !state.simOpen; syncUI(); });
+        ui.bSimRst.addEventListener('click', resetSim);
+        ui.bBanRst.addEventListener('click', resetSim);
+        ui.bShWeek.addEventListener('click', function () { state.shardWeekOpen = !state.shardWeekOpen; syncUI(); });
+
+        var pbs = document.querySelectorAll('.sim-preset-btn');
+        for (var i = 0; i < pbs.length; i++) {
+          pbs[i].addEventListener('click', function (e) { setPreset(e.currentTarget.getAttribute('data-sim-preset')); });
+        }
+        ui.simSld.addEventListener('input', function (e) { state.simOff = parseInt(e.target.value, 10) || 0; syncUI(); tick(true); });
+        ui.bThm.addEventListener('click', function () { state.theme = state.theme === 'dark' ? 'light' : 'dark'; save(); syncUI(); });
+
+        var fbs = document.querySelectorAll('.filter-tab-btn');
+        for (var j = 0; j < fbs.length; j++) {
+          fbs[j].addEventListener('click', function (e) { state.filter = e.currentTarget.getAttribute('data-filter') || 'all'; syncUI(); tick(true); });
+        }
+        ui.chkBars.addEventListener('change', function (e) { state.bars = !!e.target.checked; save(); tick(true); });
+        ui.inpQ.addEventListener('input', function (e) {
+          state.q = e.target.value || ''; ui.bClrQ.classList.toggle('hidden', !state.q); tick(true);
+        });
+        ui.bClrQ.addEventListener('click', function () { state.q = ''; ui.inpQ.value = ''; ui.bClrQ.classList.add('hidden'); tick(true); });
+
+        ui.bDep.addEventListener('click', function () { ui.mod.classList.remove('hidden'); });
+        ui.bClsM.addEventListener('click', function () { ui.mod.classList.add('hidden'); });
+        ui.bDoneM.addEventListener('click', function () { ui.mod.classList.add('hidden'); });
+        ui.mod.addEventListener('click', function (e) { if (e.target === ui.mod) ui.mod.classList.add('hidden'); });
+        ui.bCopy.addEventListener('click', function () {
+          var tx = ui.gitPre.textContent || '';
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(tx).then(function () { toast('Copied git commands'); }).catch(function () {});
+          } else {
+            var ta = document.createElement('textarea'); ta.value = tx; document.body.appendChild(ta); ta.select();
+            try { document.execCommand('copy'); toast('Copied git commands'); } catch (e) {}
+            document.body.removeChild(ta);
+          }
+        });
+
+        document.addEventListener('click', function (e) {
+          var pb = e.target.closest('button.pin-toggle-btn');
+          if (pb) {
+            var id = pb.getAttribute('data-pin-id');
+            if (id && EV_MAP[id]) {
+              var k = state.pin.indexOf(id);
+              if (k === -1) state.pin.push(id); else state.pin.splice(k, 1);
+              save(); syncUI(); tick(true);
+            }
+            return;
+          }
+          var cb = e.target.closest('button.cat-btn');
+          if (cb) {
+            var cid = cb.getAttribute('data-cat-toggle');
+            if (cid) { state.col[cid] = !state.col[cid]; save(); tick(true); }
+          }
+        });
+
+        document.addEventListener('visibilitychange', function () {
+          if (!document.hidden) { tick(true); scheduleNextSecond(); }
+          else if (timerId !== null) { clearTimeout(timerId); timerId = null; }
+        });
+
+        tick(true);
+        scheduleNextSecond();
+      }
+
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+      else init();
+    })();
+  </script>
+</body>
+</html>
